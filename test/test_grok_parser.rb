@@ -239,6 +239,22 @@ class GrokParserTest < ::Test::Unit::TestCase
       end
       assert_equal([[nil, {"ip_address" => "127.0.0.1"}]], parsed)
     end
+
+    test "false leaves the time of an unmatched line nil with grok section" do
+      config = %[
+        estimate_current_event false
+        grok_failure_key grok_failure
+        <grok>
+          pattern %{IP:ip_address}
+        </grok>
+      ]
+      d = create_driver(config)
+      parsed = []
+      d.instance.parse("not-an-ip") do |time, record|
+        parsed << [time, record]
+      end
+      assert_equal([[nil, {"message" => "not-an-ip", "grok_failure" => "No grok pattern matched"}]], parsed)
+    end
   end
 
   sub_test_case "configure" do
