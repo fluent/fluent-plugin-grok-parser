@@ -44,6 +44,9 @@ module Fluent
       if @plugin.respond_to?(:timezone)
         @timezone = @plugin.timezone
       end
+      if @plugin.respond_to?(:estimate_current_event)
+        @estimate_current_event = @plugin.estimate_current_event
+      end
     end
 
     def add_patterns_from_file(path)
@@ -80,6 +83,7 @@ module Fluent
         _conf["types"] = types.map{|subname,type| "#{subname}:#{type}" }.join(",")
       end
       _conf = _conf.merge("expression" => regexp, "multiline" => @multiline_mode, "keep_time_key" => @keep_time_key)
+      _conf["estimate_current_event"] = @estimate_current_event unless @estimate_current_event.nil?
       config = Fluent::Config::Element.new("parse", nil, _conf, [])
       parser = Fluent::Plugin::RegexpParser.new
       parser.configure(config)
@@ -113,6 +117,7 @@ module Fluent
       if conf["timezone"] || @timezone
         _conf["timezone"] = conf["timezone"] || @timezone
       end
+      _conf["estimate_current_event"] = @estimate_current_event unless @estimate_current_event.nil?
       _conf["expression"] = regexp
       config = Fluent::Config::Element.new("parse", "", _conf, [])
       parser = Fluent::Plugin::RegexpParser.new
