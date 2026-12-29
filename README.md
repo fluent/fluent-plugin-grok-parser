@@ -114,7 +114,7 @@ You can use this parser without `multiline_start_regexp` when you know your data
 * **pattern** (string) (required): The pattern of grok
 * **keep_time_key** (bool) (optional): If true, keep time field in the record.
 * **time_key** (string) (optional): Specify time field for event time. If the event doesn't have this field, current time is used.
-  * Default value: `time`.
+  * Default value: `time_key` of the `<parse>` section, or `time` if it is not set.
 * **time_format** (string) (optional): Process value using specified format. This is available only when time_type is string
 * **timezone** (string) (optional): Use specified timezone. one can parse/format the time value in the specified timezone.
 

@@ -38,6 +38,9 @@ module Fluent
       if @plugin.respond_to?(:keep_time_key)
         @keep_time_key = @plugin.keep_time_key
       end
+      if @plugin.respond_to?(:time_key)
+        @time_key = @plugin.time_key
+      end
       if @plugin.respond_to?(:time_format)
         @time_format = @plugin.time_format
       end
@@ -108,9 +111,7 @@ module Fluent
       if conf["keep_time_key"] || @keep_time_key
         _conf["keep_time_key"] = conf["keep_time_key"] || @keep_time_key
       end
-      if conf["time_key"]
-        _conf["time_key"] = conf["time_key"]
-      end
+      _conf["time_key"] = conf["time_key"] || @time_key || "time"
       if conf["time_format"] || @time_format
         _conf["time_format"] = conf["time_format"] || @time_format
       end

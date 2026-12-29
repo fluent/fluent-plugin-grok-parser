@@ -541,6 +541,50 @@ class GrokParserTest < ::Test::Unit::TestCase
         assert_equal({ "message" => "This is test" }, record)
       end
     end
+
+    sub_test_case "time_key" do
+      test "grok section wins over parse section" do
+        d = create_driver(%[
+          time_key time
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:time} %{TIMESTAMP_ISO8601:logtime} %{GREEDYDATA:message}
+            time_key logtime
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2025-01-02T03:04:05Z 2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "time" => "2025-01-02T03:04:05Z", "message" => "hello" }]], parsed)
+      end
+
+      test "parse section is used without time_key in grok section" do
+        d = create_driver(%[
+          time_key logtime
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:logtime} %{GREEDYDATA:message}
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+
+      test "time is used without any time_key" do
+        d = create_driver(%[
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:time} %{GREEDYDATA:message}
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+    end
   end
 
   sub_test_case "non-ASCII binary text" do
