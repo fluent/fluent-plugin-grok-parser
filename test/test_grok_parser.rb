@@ -541,6 +541,116 @@ class GrokParserTest < ::Test::Unit::TestCase
         assert_equal({ "message" => "This is test" }, record)
       end
     end
+
+    sub_test_case "time_key" do
+      test "grok section wins over parse section" do
+        d = create_driver(%[
+          time_key time
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:time} %{TIMESTAMP_ISO8601:logtime} %{GREEDYDATA:message}
+            time_key logtime
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2025-01-02T03:04:05Z 2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "time" => "2025-01-02T03:04:05Z", "message" => "hello" }]], parsed)
+      end
+
+      test "parse section is used without time_key in grok section" do
+        d = create_driver(%[
+          time_key logtime
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:logtime} %{GREEDYDATA:message}
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+
+      test "time_type of parse section is used with time_key of parse section" do
+        d = create_driver(%[
+          time_key logtime
+          time_type unixtime
+          <grok>
+            pattern %{NUMBER:logtime} %{GREEDYDATA:message}
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("1767323045 hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+
+      test "utc of parse section is used for the event time only" do
+        with_timezone("Asia/Tokyo") do
+          d = create_driver(%[
+            time_key logtime
+            time_format %Y-%m-%d %H:%M:%S
+            utc true
+            <grok>
+              pattern %{TIMESTAMP_ISO8601:logtime} %{TIMESTAMP_ISO8601:other:time}
+            </grok>
+          ])
+          parsed = []
+          d.instance.parse("2026-01-02 03:04:05 2026-01-02T03:04:06Z") do |time, record|
+            parsed << [time, record]
+          end
+          assert_equal([[event_time("2026-01-02T03:04:05Z"), { "other" => event_time("2026-01-02T03:04:06Z") }]], parsed)
+        end
+      end
+
+      test "time_type of parse section is not used with time_key of grok section" do
+        d = create_driver(%[
+          time_key epoch
+          time_type unixtime
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:logtime} %{GREEDYDATA:message}
+            time_key logtime
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+
+      class DefaultTimeKeyGrokParser < Fluent::Plugin::GrokParser
+        config_set_default :time_key, "logtime"
+      end
+
+      test "default time_key of parent plugin is not used" do
+        d = Fluent::Test::Driver::Parser.new(DefaultTimeKeyGrokParser).configure(%[
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:time} %{GREEDYDATA:message}
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+
+      test "time is used without any time_key" do
+        d = create_driver(%[
+          <grok>
+            pattern %{TIMESTAMP_ISO8601:time} %{GREEDYDATA:message}
+          </grok>
+        ])
+        parsed = []
+        d.instance.parse("2026-01-02T03:04:05Z hello") do |time, record|
+          parsed << [time, record]
+        end
+        assert_equal([[event_time("2026-01-02T03:04:05Z"), { "message" => "hello" }]], parsed)
+      end
+    end
   end
 
   sub_test_case "non-ASCII binary text" do

@@ -29,6 +29,8 @@ module Fluent
       @plugin = plugin
       @time_format = nil
       @timezone = nil
+      # @plugin.time_key can be a default of the parent plugin
+      @time_key = conf["time_key"]
       if @plugin.respond_to?(:firstline?)
         @multiline_mode = true
       end
@@ -108,8 +110,15 @@ module Fluent
       if conf["keep_time_key"] || @keep_time_key
         _conf["keep_time_key"] = conf["keep_time_key"] || @keep_time_key
       end
-      if conf["time_key"]
-        _conf["time_key"] = conf["time_key"]
+      _conf["time_key"] = conf["time_key"] || @time_key || "time"
+      if conf["time_key"].nil? && @time_key
+        ["time_type", "time_format_fallbacks"].each do |key|
+          # Fluentd can modify the array of time_format_fallbacks, so do not share it
+          _conf[key] = @conf[key].dup if @conf.has_key?(key)
+        end
+        # utc and localtime would also change captures with the time type.
+        # Fluentd sets localtime to false for "utc true", too.
+        _conf["timezone"] = "+0000" if @conf["localtime"] == false
       end
       if conf["time_format"] || @time_format
         _conf["time_format"] = conf["time_format"] || @time_format
