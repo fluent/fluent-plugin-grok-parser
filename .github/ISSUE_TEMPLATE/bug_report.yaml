@@ -17,7 +17,7 @@ body:
     id: reproduce
     attributes:
       label: To Reproduce
-      description: Steps to reproduce the behavior
+      description: Steps to reproduce the behavior. Include an example of the log message to parse, and your custom grok patterns if you use `custom_pattern_path`. Remove secrets and personal data.
     validations:
       required: true
   - type: textarea
